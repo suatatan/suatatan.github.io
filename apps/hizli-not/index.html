@@ -35,6 +35,16 @@ main{display:flex;flex-direction:column;min-width:0;min-height:100dvh;background
 .toast{position:fixed;z-index:9;bottom:20px;left:50%;transform:translateX(-50%);background:#203c32;color:white;padding:12px 18px;border-radius:10px;box-shadow:0 6px 25px #0003;max-width:90vw}.toast[hidden]{display:none}
 button:disabled,input:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:700px){.shell{display:flex;flex-direction:column}aside{position:relative;max-height:none;height:250px;flex:none;border-right:0;border-bottom:1px solid var(--line)}aside header{padding:10px 15px 0}h1{font-size:21px;margin:5px 0 0}.sub{display:none}.sideactions{padding:6px 12px}.searchmode{margin-top:5px}#modelState{min-height:0;margin:2px 0}.noteList{padding:0 8px}.notePick{padding:7px 10px}.sidefoot{padding:6px 12px}.notice{display:none}.small{padding:7px 9px}.toolbar{padding:10px 14px}.editor{padding:24px 18px}.statusbar{padding:10px 14px}main{min-height:calc(100dvh - 250px)}}
+/* Distraction-free writing; also works where native fullscreen is unavailable. */
+#focusExit[hidden]{display:none}
+#focusExit{position:fixed;z-index:10;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:transparent;border:1px solid transparent;color:var(--muted);border-radius:8px;padding:7px 10px;font-size:12px;opacity:.7}
+#focusExit:hover,#focusExit:focus-visible{opacity:1;background:var(--soft);border-color:var(--line)}
+body.focus-mode{overflow:hidden;background:var(--panel)}
+body.focus-mode .shell{position:fixed;inset:0;display:block;max-width:none;min-height:0;height:100%;height:100dvh;overflow:hidden}
+body.focus-mode aside,body.focus-mode .toolbar,body.focus-mode .statusbar,body.focus-mode #title{display:none}
+body.focus-mode main{height:100%;min-height:0}
+body.focus-mode .editor{height:100%;max-width:900px;padding:clamp(58px,8vh,90px) clamp(20px,5vw,64px) max(24px,env(safe-area-inset-bottom));flex:1;min-height:0}
+body.focus-mode #body{min-height:0;height:100%;font-size:clamp(17px,2vw,20px);line-height:1.85;outline:none;overflow:auto}
 </style>
 </head>
 <body>
@@ -47,7 +57,8 @@ button:disabled,input:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
 <div class="sidefoot"><div class="row"><button id="json" class="small">JSON ↓</button><button id="csv" class="small">CSV ↓</button><button id="import" class="small">İçe aktar</button><button id="theme" class="small">◐ Tema</button></div><input id="file" type="file" accept=".json,application/json" hidden><p class="notice">Notların bu tarayıcıda saklanır. Tarayıcı verilerini silersen kaybolabilir; düzenli yedek al. AI modeli ilk kullanımda internetten indirilir, not metni sunucuya gönderilmez.</p></div>
 </aside>
 <main>
-<div class="toolbar"><span id="date">Hızlı not</span><div class="row"><button id="copy" class="small">⧉ Kopyala</button><button id="delete" class="small danger">Sil</button></div></div>
+<button id="focusExit" type="button" hidden title="Odak modundan çık (Esc)">↙ Çık · Esc</button>
+<div class="toolbar"><span id="date">Hızlı not</span><div class="row"><button id="focus" class="small" title="Tam ekran, yalnızca yazı alanı" aria-keyshortcuts="Control+Alt+F">⛶ Odak modu</button><button id="copy" class="small">⧉ Kopyala</button><button id="delete" class="small danger">Sil</button></div></div>
 <div class="editor"><input id="title" maxlength="200" aria-label="Not başlığı" placeholder="Not başlığı"><textarea id="body" aria-label="Not içeriği" placeholder="Yazmaya başla…" spellcheck="true"></textarea></div>
 <div class="statusbar"><span id="counts">0 kelime · 0 karakter</span><span id="saved">Hazır</span></div>
 </main></div><div id="toast" class="toast" role="status" hidden></div>
@@ -122,7 +133,41 @@ $("json").onclick=()=>download(JSON.stringify(notes,null,2),"hizli-not-yedek.jso
 $("csv").onclick=exportCSV;$("import").onclick=()=>{$("file").value="";$("file").click()};
 $("file").onchange=e=>importFile(e.target.files[0]);
 $("theme").onclick=()=>theme(document.documentElement.dataset.theme==="dark"?"light":"dark");
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==="n"){e.preventDefault();add()}});
+let focusMode=false,nativeFocus=false,fullscreenPending=false;
+function focusWriter(){try{$("body").focus({preventScroll:true})}catch(e){$("body").focus()}}
+function enterFocus(){
+if(focusMode)return;
+if(!current())add();
+focusMode=true;document.body.classList.add("focus-mode");$("focusExit").hidden=false;
+focusWriter();
+if(document.documentElement.requestFullscreen&&!document.fullscreenElement&&!fullscreenPending){
+fullscreenPending=true;
+try{
+Promise.resolve(document.documentElement.requestFullscreen()).then(()=>{
+nativeFocus=focusMode&&document.fullscreenElement===document.documentElement;
+if(!focusMode&&document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});
+}).catch(()=>{}).finally(()=>{fullscreenPending=false});
+}catch(e){fullscreenPending=false}
+}
+}
+function exitFocus(){
+if(!focusMode)return;
+focusMode=false;document.body.classList.remove("focus-mode");$("focusExit").hidden=true;
+const shouldExit=nativeFocus&&document.fullscreenElement===document.documentElement;nativeFocus=false;
+if(shouldExit)document.exitFullscreen?.().catch(()=>{});
+$("focus").focus();
+}
+document.addEventListener("fullscreenchange",()=>{
+if(focusMode&&fullscreenPending&&document.fullscreenElement===document.documentElement)nativeFocus=true;
+if(focusMode&&nativeFocus&&!document.fullscreenElement)exitFocus();
+});
+$("focus").onclick=enterFocus;$("focusExit").onclick=exitFocus;
+document.addEventListener("keydown",e=>{
+if(e.key==="Escape"&&focusMode){e.preventDefault();exitFocus();return}
+if(e.repeat)return;
+if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==="f"){e.preventDefault();focusMode?exitFocus():enterFocus();return}
+if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==="n"&&!focusMode){e.preventDefault();add()}
+});
 if(notes.length)select(ordered(notes)[0].id);else add();
 if(location.protocol==="file:")toast("file:// modunda depolama değişken olabilir; localhost kullanmanız önerilir.");
 </script>
