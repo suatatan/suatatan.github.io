@@ -1,0 +1,67 @@
+---
+layout: null
+lang: tr
+---
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7fc">
+  <meta name="description" content="Fransızca fiil çekimlerini bağlantılarıyla öğren. Bir fiil seç, çekimleri tıkla, kuralı ve Türkçe karşılığını gör, telaffuzu dinle.">
+  <title>Fransızca Zaman Haritası | Suat Atan</title>
+  <link rel="canonical" href="https://suatatan.com/apps/fransizca-zamanlar/">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./data.js"></script>
+  <script defer src="./grammar.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+<main>
+  <header class="top"><a href="/apps/"><span aria-hidden="true">←</span> Uygulamalar</a><a href="/">suatatan.com</a></header>
+  <div class="hero">
+    <div>
+      <h1>Fransızca<br><span>Zaman Haritası</span></h1>
+      <p>Bir fiil seç. Kuralı, okunuşu ve Türkçe karşılığını görmek için haritadaki bir kutuya dokun.</p>
+    </div>
+    <div class="verb-control">
+      <label for="verb">Fiil seç</label>
+      <select id="verb"></select>
+      <div class="verb-context">
+        <span id="group" class="chip"></span>
+        <label id="agreement" hidden>Özne uyumu
+          <select id="gender" aria-label="Participe passé özne uyumu">
+            <option value="m">Eril</option>
+            <option value="f">Dişil</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </div>
+  <noscript>Bu haritayı kullanmak için JavaScript’i etkinleştir.</noscript>
+  <div class="workspace">
+      <section class="map-shell" aria-labelledby="map-title">
+        <h2 id="map-title">Çekim bağlantıları</h2>
+        <div class="graph">
+          <canvas aria-hidden="true"></canvas>
+          <div class="column-label">Başlangıç</div><div class="column-label">Çekim</div><div class="column-label">Yardımcı fiil + participe passé</div>
+        </div>
+        <p class="legend"><span>→ Gövde / yardımcı fiil</span><span>⇢ Aynı ekler</span></p>
+      </section>
+    <aside class="detail" id="detail" aria-labelledby="detail-title">
+      <div id="lesson" aria-live="polite"></div>
+      <p id="speech-status" class="speech-status" role="status" hidden></p>
+      <details class="ipa-guide">
+        <summary>IPA işaretleri nasıl okunur?</summary>
+        <p><b>/e/</b> kapalı e, <b>/ɛ/</b> açık e, <b>/ə/</b> kısa ve hafif e, <b>/ʃ/</b> ş, <b>/ʒ/</b> j, <b>/ʁ/</b> Fransızca r, <b>/y/</b> ü, <b>/ø/</b> kapalı ö. <b>/ɑ̃/, /ɔ̃/, /ɛ̃/</b> genizden söylenir. Sondaki n ayrı duyulmaz.</p>
+      </details>
+    </aside>
+    <section class="other" aria-labelledby="other-title">
+      <h2 id="other-title">Diğer kip ve yapılar</h2>
+      <div class="cards"></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>
+
