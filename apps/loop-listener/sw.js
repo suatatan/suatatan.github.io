@@ -1,5 +1,5 @@
 // App-specific worker: scope /apps/loop-listener/; other apps are not intercepted.
-const CACHE='suat-loop-listener-shell-v2';
+const CACHE='suat-loop-listener-shell-v3';
 const CORE=["./synth.mp3","./guitar.mp3","./","./index.html","./manifest.webmanifest","/apps/pwa-install.js","/apps/icons/loop-listener-192.svg","/apps/icons/loop-listener.svg","/apps/listening-habits.js"];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await Promise.allSettled(CORE.map(path=>cache.add(path)));await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('suat-loop-listener-shell-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim();})()));
