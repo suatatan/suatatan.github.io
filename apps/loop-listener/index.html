@@ -7,7 +7,7 @@ layout: null
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101b29">
-<meta name="description" content="A-B tekrar, hız kontrolü, zaman damgalı notlar, bookmark ve isteğe bağlı cihaz içi Fransızca transkripsiyon. Sesler cihazınızda kalır.">
+<meta name="description" content="A-B tekrar, hız kontrolü, binaural beats, zaman damgalı notlar, bookmark ve isteğe bağlı cihaz içi Fransızca transkripsiyon. Sesler cihazınızda kalır.">
 <title>LoopLab — Akıllı A–B Dinleme</title>
 <style>
 :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark;--bg:#0c1421;--panel:#172335;--panel2:#202e43;--line:#35445a;--text:#eef3f9;--muted:#aab9ca;--accent:#67d9b7;--danger:#ff8e98}
@@ -52,6 +52,15 @@ label{font-size:.82rem;color:var(--muted);display:block;margin-bottom:6px}
 details summary{cursor:pointer;color:var(--muted);font-size:.85rem}
 footer{text-align:center;padding:24px;color:var(--muted);font-size:.75rem}
 @media(max-width:750px){.layout{grid-template-columns:1fr}.wrap{padding-top:14px}.top{margin-bottom:18px}.card{padding:15px}.library{max-height:135px}}
+#musicToggle{display:flex;align-items:center;gap:8px;min-height:36px}
+#musicToggle::after{content:"";width:32px;height:18px;border-radius:10px;background:radial-gradient(circle at 9px,#fff 6px,transparent 7px) #526278}
+#musicToggle[aria-checked=true]{color:var(--accent);border-color:var(--accent)}
+#musicToggle[aria-checked=true]::after{background:radial-gradient(circle at 23px,#10242b 6px,transparent 7px) var(--accent)}
+.music-grid{display:grid;grid-template-columns:1.25fr 1fr 1.35fr;gap:12px 20px;margin:12px 0 8px}
+#musicVolume{margin:0;height:42px;display:block}
+#musicLevel{color:var(--accent);font-variant-numeric:tabular-nums}
+#musicStatus:not(:empty){margin-top:5px;color:#ffe1b9}
+@media(max-width:510px), (min-width:751px) and (max-width:890px){.music-grid{grid-template-columns:1.25fr 1fr;gap:10px}.music-grid>div:last-child{grid-column:1/-1}#musicVolume{height:28px}}
 </style>
 <link rel="manifest" href="/apps/loop-listener/manifest.webmanifest"><link rel="apple-touch-icon" href="/apps/icons/loop-listener.svg"><meta name="apple-mobile-web-app-capable" content="yes"></head>
 <body>
@@ -85,6 +94,38 @@ footer{text-align:center;padding:24px;color:var(--muted);font-size:.75rem}
 <div class="row between"><h3 style="margin:0">Hız kontrolü</h3><strong id="speedLabel">1.00×</strong></div>
 <input id="speed" type="range" min="0.5" max="2" step="0.05" value="1" aria-label="Dinleme hızı">
 <div class="row between muted small"><span>0.50×</span><span>1.00×</span><span>1.50×</span><span>2.00×</span></div>
+<div class="rule"></div>
+<div class="row between">
+ <h3 id="musicTitle" class="row" style="margin:0">
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 15v-3a9 9 0 0118 0v3"/><rect x="3" y="13" width="5" height="8" rx="2"/><rect x="16" y="13" width="5" height="8" rx="2"/></svg>
+  Arka plan müziği
+ </h3>
+ <button id="musicToggle" title="Binaural beats" class="tiny" type="button" role="switch" aria-checked="false" aria-labelledby="musicTitle" aria-controls="musicSettings"><span>Kapalı</span></button>
+</div>
+<div id="musicSettings" hidden>
+ <div class="music-grid">
+  <div><label for="musicTrack">Eşlik</label>
+   <select id="musicTrack">
+    <option value="synth" data-center="196">Atmosfer</option>
+    <option value="guitar" data-center="185">Akustik gitar</option>
+    <option value="pure" data-center="220">Yalnızca tonlar</option>
+   </select>
+  </div>
+  <div><label for="musicBeat">Binaural beats</label>
+   <select id="musicBeat" aria-describedby="musicHint">
+    <option value="6">6 Hz</option>
+    <option value="8" selected>8 Hz</option>
+    <option value="10">10 Hz</option>
+    <option value="12">12 Hz</option>
+   </select>
+  </div>
+  <div><label for="musicVolume" class="row between">Müzik sesi <span id="musicLevel">%20</span></label>
+   <input id="musicVolume" type="range" min="0" max="100" value="20">
+  </div>
+ </div>
+ <div class="notice" id="musicHint">Kayıtla birlikte çalar. İki kulak arasındaki frekans farkını duymak için stereo kulaklık kullan.</div>
+ <div class="notice" id="musicStatus" role="status"></div>
+</div>
 </section>
 <section class="card">
 <div class="row between"><h2 style="margin:0">Tekrarlanacak aralık</h2><span class="muted small" id="length">—</span></div>
@@ -159,7 +200,7 @@ function mediaPosition(){
 function mediaDetails(){
  if(!('mediaSession' in navigator)||!current||typeof MediaMetadata==='undefined')return;
  navigator.mediaSession.metadata=new MediaMetadata({title:current.name,artist:'LoopLab · Suat Atan',album:'Fransızca dinleme',artwork:[{src:'/apps/icons/loop-listener.svg',sizes:'512x512',type:'image/svg+xml'}]});
- const handlers={play:()=>audio.play().catch(()=>{}),pause:()=>audio.pause(),stop:()=>{audio.pause();stopLoop('Durduruldu')},seekbackward:d=>{audio.currentTime=Math.max(0,audio.currentTime-(d.seekOffset||10))},seekforward:d=>{audio.currentTime=Math.min(len(),audio.currentTime+(d.seekOffset||10))},seekto:d=>{if(Number.isFinite(d.seekTime))audio.currentTime=clamp(d.seekTime,0,len())}};
+ const handlers={play:()=>playLesson().catch(()=>{}),pause:()=>audio.pause(),stop:()=>{audio.pause();stopLoop('Durduruldu')},seekbackward:d=>{audio.currentTime=Math.max(0,audio.currentTime-(d.seekOffset||10))},seekforward:d=>{audio.currentTime=Math.min(len(),audio.currentTime+(d.seekOffset||10))},seekto:d=>{if(Number.isFinite(d.seekTime))audio.currentTime=clamp(d.seekTime,0,len())}};
  for(const [action,fn]of Object.entries(handlers)){try{navigator.mediaSession.setActionHandler(action,fn)}catch{}}
  mediaPosition();
 }
@@ -169,6 +210,143 @@ const format=s=>{if(!Number.isFinite(s)||s<0)s=0;const m=Math.floor(s/60),sec=Ma
 const parse=s=>{const p=String(s).replace(',','.').trim().split(':').map(Number);if(p.some(x=>!Number.isFinite(x)||x<0)||p.length>3)return NaN;return p.reduce((sum,v)=>sum*60+v,0)};
 const len=()=>Number.isFinite(audio.duration)?audio.duration:0;
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+// Keep lesson playback, speed and offline transcription independent of the music.
+const music = (() => {
+ const toggle=$('musicToggle'), track=$('musicTrack'), volume=$('musicVolume');
+ const beat=$('musicBeat');
+ const status=$('musicStatus'), settings=$('musicSettings'), key='looplab_music_v1';
+ const Context=window.AudioContext||window.webkitAudioContext;
+ const buffers=new Map();
+ let enabled=false, ctx, master, active, idleTimer, revision=0;
+ try {
+  const pref=JSON.parse(localStorage.getItem(key));
+  if(pref && [...track.options].some(o=>o.value===pref.track)) track.value=pref.track;
+  if([...beat.options].some(o=>o.value===pref?.beat)) beat.value=pref.beat;
+  if(Number.isFinite(pref?.level)) volume.value=clamp(pref.level,0,100);
+  enabled=pref?.enabled===true;
+ } catch {}
+ function render(){
+  toggle.setAttribute('aria-checked',String(enabled));
+  toggle.firstElementChild.textContent=enabled?'Açık':'Kapalı';
+  settings.hidden=!enabled;
+  $('musicLevel').textContent='%'+volume.value;
+  volume.setAttribute('aria-valuetext','Yüzde '+volume.value);
+ }
+ function save(){
+  render();
+  try{localStorage.setItem(key,JSON.stringify({enabled,track:track.value,beat:beat.value,level:Number(volume.value)}))}catch{}
+ }
+ function wake(){
+  if(!ctx){
+   ctx=new Context();
+   master=ctx.createGain();
+   master.gain.value=0;
+   master.connect(ctx.destination);
+  }
+  clearTimeout(idleTimer);
+  return ctx.state==='running'?Promise.resolve():ctx.resume();
+ }
+ function level(){
+  if(master)master.gain.setTargetAtTime(Number(volume.value)*.004,ctx.currentTime,.04);
+ }
+ function quiet(){
+  revision++;
+  status.textContent='';
+  if(!ctx)return;
+  master.gain.setTargetAtTime(0,ctx.currentTime,.018);
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(()=>ctx.suspend().catch(()=>{}),150);
+ }
+ function load(name){
+  if(name==='pure')return null;
+  if(!buffers.has(name)){
+   const request=fetch('./'+name+'.mp3')
+    .then(response=>{if(!response.ok)throw Error('Music unavailable');return response.arrayBuffer()})
+    .then(bytes=>ctx.decodeAudioData(bytes))
+    .catch(err=>{buffers.delete(name);throw err});
+   buffers.set(name,request);
+  }
+  return buffers.get(name);
+ }
+ function mix(name,buffer,hz,center){
+  const now=ctx.currentTime, bus=ctx.createGain(), sources=[];
+  bus.gain.value=0;
+  bus.connect(master);
+  if(buffer){
+   const bed=ctx.createBufferSource();
+   bed.buffer=buffer;
+   bed.loop=true;
+   bed.connect(bus);
+   sources.push(bed);
+  }
+  // Both ears hear the music. Each ear gets only its own sine tone.
+  const stereo=ctx.createChannelMerger(2), tones=ctx.createGain();
+  tones.gain.value=.065;
+  stereo.connect(tones).connect(bus);
+  const oscillators=[];
+  for(let side=0;side<2;side++){
+   const osc=ctx.createOscillator();
+   osc.frequency.value=center+(side-.5)*hz;
+   osc.connect(stereo,0,side);
+   sources.push(osc);
+   oscillators.push(osc);
+  }
+  if(active){
+   active.bus.gain.setTargetAtTime(0,now,.055);
+   active.sources.forEach(node=>node.stop(now+.4));
+  }
+  sources.forEach(node=>node.start(now));
+  bus.gain.setTargetAtTime(1,now,.12);
+  active={name,bus,sources,center,oscillators};
+ }
+ async function sync(){
+  if(!enabled||audio.paused||audio.ended||audio.error)return quiet();
+  const id=++revision, option=track.selectedOptions[0], name=option.value;
+  try{
+   status.textContent=name!=='pure'&&!buffers.has(name)?'Müzik yükleniyor…':'';
+   const [,buffer]=await Promise.all([wake(),load(name)]);
+   if(id!==revision||audio.paused)return;
+   if(active?.name!==name)mix(name,buffer,Number(beat.value),Number(option.dataset.center));
+   else active.oscillators.forEach((osc,side)=>{
+    osc.frequency.setTargetAtTime(active.center+(side-.5)*Number(beat.value),ctx.currentTime,.025);
+   });
+   level();
+   status.textContent='';
+  } catch {
+   if(id!==revision)return;
+   quiet();
+   status.textContent='Müzik açılamadı. Bağlantını kontrol edip müziği kapatıp açmayı dene.';
+  }
+ }
+ toggle.onclick=()=>{
+  enabled=!enabled;
+  save();
+  sync();
+ };
+ beat.onchange=track.onchange=()=>{save();sync()};
+ volume.oninput=()=>{save();if(enabled&&!audio.paused&&active)level()};
+ render();
+ if(!Context){
+  toggle.disabled=true;
+  toggle.firstElementChild.textContent='Desteklenmiyor';
+  settings.hidden=true;
+  enabled=false;
+  toggle.setAttribute('aria-checked','false');
+ }
+ audio.addEventListener('playing',sync);
+ for(const event of ['pause','ended','emptied','error'])audio.addEventListener(event,quiet);
+ window.addEventListener('pagehide',quiet);
+ window.addEventListener('pageshow',()=>{if(!audio.paused)sync()});
+ return {
+  // Unlock Web Audio in the same user gesture as play, including bookmark jumps.
+  prime(){if(enabled)try{wake().catch(()=>{})}catch{}},
+  quiet
+ };
+})();
+function playLesson(){
+ music.prime();
+ return audio.play().catch(err=>{if(audio.paused)music.quiet();throw err});
+}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=f=>'file:'+f.name+':'+f.size+':'+f.lastModified;
 const notify=(msg)=>{$('storage').textContent=msg};
@@ -213,7 +391,7 @@ function startLoop(){
  const max=$('infinite').checked?Infinity:clamp(parseInt($('repeatCount').value,10)||1,1,9999);
  repeat={a:A,b:B,max,completed:0};lastRepeatTick=-1;
  audio.currentTime=A;$('counter').textContent='0 / '+(Number.isFinite(max)?max:'∞');saveProgress();
- audio.play().catch(e=>{$('counter').textContent='Oynatılamadı: '+e.message});
+ playLesson().catch(e=>{$('counter').textContent='Oynatılamadı: '+e.message});
 }
 function loopTick(){
  if(!repeat)return;
@@ -238,7 +416,7 @@ function drawEntries(){
  (current[type]||[]).forEach(item=>{
  const outer=document.createElement('div');outer.className='item';
  const head=document.createElement('div');head.className='item-head';
- const jump=document.createElement('button');jump.className='tiny';jump.textContent='▶ '+format(item.time)+(Number.isFinite(item.end)?' – '+format(item.end):'');jump.onclick=()=>{stopLoop();if(type==='bookmarks'&&Number.isFinite(item.end)){updateAB(item.time,item.end);startLoop()}else{audio.currentTime=clamp(item.time,0,len());audio.play().catch(()=>{})}};
+ const jump=document.createElement('button');jump.className='tiny';jump.textContent='▶ '+format(item.time)+(Number.isFinite(item.end)?' – '+format(item.end):'');jump.onclick=()=>{stopLoop();if(type==='bookmarks'&&Number.isFinite(item.end)){updateAB(item.time,item.end);startLoop()}else{audio.currentTime=clamp(item.time,0,len());playLesson().catch(()=>{})}};
  const del=document.createElement('button');del.className='tiny danger';del.textContent='Sil';del.onclick=()=>{if(!confirm('Bu kayıt silinsin mi?'))return;current[type]=current[type].filter(x=>x.id!==item.id);persist(current);drawEntries()};
  const p=document.createElement('p');p.textContent=item.text;
  head.append(jump,del);outer.append(head,p);root.append(outer);
@@ -258,7 +436,7 @@ $('file').onchange=async e=>{
  }
  drawLibrary();if(!current&&added)select(records[0].id);e.target.value='';
 };
-$('play').onclick=()=>{if(!current)return;if(audio.paused)audio.play().catch(()=>{});else audio.pause()};
+$('play').onclick=()=>{if(!current)return;if(audio.paused)playLesson().catch(()=>{});else audio.pause()};
 $('back').onclick=()=>{audio.currentTime=clamp(audio.currentTime-2,0,len())};
 $('forward').onclick=()=>{audio.currentTime=clamp(audio.currentTime+2,0,len())};
 $('prev').onclick=()=>{audio.currentTime=clamp(audio.currentTime-5,0,len())};
@@ -276,7 +454,7 @@ audio.onloadedmetadata=()=>{if(!current)return;const saved=progressMap[current.i
 audio.ontimeupdate=()=>{loopTick();drawMeta();listeningTick();if(Date.now()-lastSave>7000)saveProgress();mediaPosition()};
 audio.onplay=()=>{$('play').textContent='Ⅱ Duraklat';lastListenTime=Date.now();if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing'};
 audio.onpause=()=>{$('play').textContent='▶ Oynat';flushListen();saveProgress();if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused'};
-audio.onended=()=>{flushListen();saveProgress();if(repeat){loopTick();if(repeat){audio.currentTime=repeat.a;audio.play().catch(()=>{})}}};
+audio.onended=()=>{flushListen();saveProgress();if(repeat){loopTick();if(repeat){audio.currentTime=repeat.a;playLesson().catch(()=>{})}}};
 $('infinite').onchange=e=>{$('repeatCount').disabled=e.target.checked;saveProgress()};$('repeatCount').onchange=saveProgress;$('transcriptText').addEventListener('input',()=>{if(Date.now()-lastSave>1200)saveProgress()});document.addEventListener('visibilitychange',()=>{if(!document.hidden){listeningTick();saveProgress()}});window.addEventListener('pagehide',()=>{flushListen();saveProgress()});
 $('export').onclick=()=>{
  const data={version:1,created:new Date().toISOString(),recordings:records.map(r=>({id:r.id,name:r.name,size:r.size,bookmarks:r.bookmarks||[],notes:r.notes||[]}))};
